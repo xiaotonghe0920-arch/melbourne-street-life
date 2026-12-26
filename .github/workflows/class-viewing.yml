@@ -1,0 +1,56 @@
+name: Class viewing window
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # UTC. The early run waits for midnight in Shanghai. Later runs cover scheduler delays.
+    - cron: '54 15 29 12 *'
+    - cron: '7,37 16 29 12 *'
+    - cron: '23 17 29 12 *'
+permissions: {}
+concurrency:
+  group: class-pages
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.build.outputs.ready }}
+      state: ${{ steps.build.outputs.state }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply the viewing deadline
+        id: build
+        run: python3 .github/site.py
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.build.outputs.ready == 'yes'
+        with:
+          path: _site
+  release:
+    needs: package
+    if: needs.package.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Reject stale open artifacts
+        env:
+          VIEWING: ${{ needs.package.outputs.state }}
+        run: |
+          if [[ "$VIEWING" != closed && $(date -u +%s) -ge $(date -u -d 2026-12-29T16:00:00Z +%s) ]]; then
+            exit 1
+          fi
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

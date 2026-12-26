@@ -16,20 +16,54 @@ main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia
  const gate=document.getElementById('gate'),h=document.getElementById('title'),msg=document.getElementById('msg'),retry=document.getElementById('retry');
  let token=location.hash.slice(1);
  if(token)history.replaceState(null,'',location.pathname+location.search);
+ const deadline=Date.parse('2026-12-29T16:00:00Z');
+ const sheet=document.getElementById('gatecss'),store=new Map(),pending=new Set();
+ let secret,closed=false,timer,serverOffset=-Infinity;
+ function expired(){
+   if(closed)return true;
+   const left=deadline-Math.max(Date.now(),performance.now()+serverOffset);
+   if(left>0){
+     clearTimeout(timer);
+     timer=setTimeout(expired,Math.min(left,60000));
+     return false
+   }
+   closed=true;clearTimeout(timer);token='';secret=null;
+   for(const c of pending)c.abort();
+   for(const item of store.values())item.then(url=>URL.revokeObjectURL(url),()=>{});
+   store.clear();delete window.loadStreetPhoto;
+   gate.dataset.state='closed';retry.hidden=true;retry.onclick=null;
+   document.title=h.textContent='This tour has ended';
+   msg.textContent='The class viewing period ended on 29 December 2026. Thank you for visiting.';
+   for(const s of document.querySelectorAll('style'))if(s!==sheet)s.remove();
+   if(!sheet.isConnected)document.head.appendChild(sheet);
+   document.body.removeAttribute('class');document.body.removeAttribute('style');delete document.body.dataset.part;
+   document.body.replaceChildren(gate);
+   window.scrollTo(0,0);
+   return true
+ }
+ window.addEventListener('pageshow',expired);
+ document.addEventListener('visibilitychange',expired);
+ window.addEventListener('focus',expired);
+ if(expired())return;
  if(!/^[A-Za-z0-9_-]{43}$/.test(token)){gate.dataset.state='locked';return}
  const enc=new TextEncoder();
- let secret;
  async function unpack(path){
+   if(expired())throw Error('closed');
    const control=typeof AbortController==='function'?new AbortController():null;
+   if(control)pending.add(control);
    const alarm=setTimeout(()=>{if(control)control.abort()},35000);
    try{
-    const response=await fetch(path+(path==='tour.bin'?'?v=d44ce7566536':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer'});
+    const response=await fetch(path+(path==='tour.bin'?'?v=d44ce7566536':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    const stamp=Date.parse(response.headers.get('date'));
+    if(Number.isFinite(stamp))serverOffset=Math.max(serverOffset,stamp-performance.now());
+    if(expired())throw Error('closed');
     if(!response.ok)throw Error('request');
     const box=new Uint8Array(await response.arrayBuffer());
     return await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12),additionalData:enc.encode(path),tagLength:128},secret,box.subarray(12))
-   }finally{clearTimeout(alarm)}
+   }finally{clearTimeout(alarm);pending.delete(control)}
  }
  async function start(){
+  if(expired())return;
   retry.hidden=true;gate.dataset.state='loading';h.textContent='Opening your tour…';msg.textContent='Your browser is unlocking this invitation.';
   if(!window.crypto||!crypto.subtle){gate.dataset.state='locked';h.textContent='Use a full browser';msg.textContent='Open the original invitation in Safari or Chrome.';return}
   try{
@@ -38,10 +72,11 @@ main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia
     secret=await crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt']);token='';bits.fill(0)
    }
    const clear=new TextDecoder().decode(await unpack('tour.bin'));
+   if(expired())return;
    const doc=new DOMParser().parseFromString(clear,'text/html'),app=doc.querySelector('script');
    if(!app||!doc.querySelector('#look'))throw Error('unknown');
-   const store=new Map();
    window.loadStreetPhoto=function(i){
+    if(expired())return Promise.reject(Error('closed'));
     if(!Number.isInteger(i)||i<0||i>=194)return Promise.reject(Error('Unknown image'));
     if(!store.has(i))store.set(i,unpack('a/'+i+'.bin').then(bytes=>URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))).catch(e=>{store.delete(i);throw e}));
     return store.get(i)
@@ -54,6 +89,7 @@ main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia
    document.body.innerHTML=doc.body.innerHTML;
    const script=document.createElement('script');script.textContent=code;document.body.appendChild(script)
   }catch(e){
+    if(expired())return;
     gate.dataset.state='locked';
     if(e.name==='OperationError'){h.textContent='Invitation not recognised';msg.textContent='Please scan the original QR code again.'}
     else{h.textContent='Connection interrupted';msg.textContent='Check your connection, then try again.';retry.hidden=false}

@@ -7,7 +7,7 @@ from time import sleep
 import os
 
 ROOT=Path(__file__).resolve().parent.parent
-END=datetime(2026,12,29,16,0,0,tzinfo=timezone.utc)  # 30 Dec 00:00 Asia/Shanghai
+END=datetime(2027,1,21,16,0,0,tzinfo=timezone.utc)  # 22 Jan 00:00 Asia/Shanghai
 
 
 def render(out, now):
@@ -18,7 +18,7 @@ def render(out, now):
         closed=first+"""<main id="gate" data-state="closed">
 <small>CLASS VIEWING</small>
 <h1>This tour has ended</h1>
-<p>The class viewing period ended on 29 December 2026. Thank you for visiting.</p>
+<p>The class viewing period ended on 21 January 2027. Thank you for visiting.</p>
 </main><script>if(location.hash)history.replaceState(null,'',location.pathname);</script></body></html>"""
         (out/'index.html').write_text(closed.replace('<title>Class invitation</title>','<title>This tour has ended</title>'))
         print('Closed. Only the end notice is in this deployment.')

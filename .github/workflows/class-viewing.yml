@@ -5,16 +5,16 @@ on:
   workflow_dispatch:
   schedule:
     # UTC. The early run waits for midnight in Shanghai. Later runs cover scheduler delays.
-    - cron: '54 15 29 12 *'
-    - cron: '7,37 16 29 12 *'
-    - cron: '23 17 29 12 *'
+    - cron: '54 15 21 1 *'
+    - cron: '7,37 16 21 1 *'
+    - cron: '23 17 21 1 *'
 permissions: {}
 concurrency:
   group: class-pages
   cancel-in-progress: false
 jobs:
   package:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -49,7 +49,7 @@ jobs:
         env:
           VIEWING: ${{ needs.package.outputs.state }}
         run: |
-          if [[ "$VIEWING" != closed && $(date -u +%s) -ge $(date -u -d 2026-12-29T16:00:00Z +%s) ]]; then
+          if [[ "$VIEWING" != closed && $(date -u +%s) -ge $(date -u -d 2027-01-21T16:00:00Z +%s) ]]; then
             exit 1
           fi
       - id: deploy

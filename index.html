@@ -53,7 +53,7 @@ main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia
    if(control)pending.add(control);
    const alarm=setTimeout(()=>{if(control)control.abort()},35000);
    try{
-    const response=await fetch(path+(path==='tour.bin'?'?v=e067ff527919':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    const response=await fetch(path+(path==='tour.bin'?'?v=c41015d9e9c7':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
     const stamp=Date.parse(response.headers.get('date'));
     if(Number.isFinite(stamp))serverOffset=Math.max(serverOffset,stamp-performance.now());
     if(expired())throw Error('closed');

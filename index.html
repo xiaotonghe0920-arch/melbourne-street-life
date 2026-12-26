@@ -23,7 +23,7 @@ main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia
    const control=typeof AbortController==='function'?new AbortController():null;
    const alarm=setTimeout(()=>{if(control)control.abort()},35000);
    try{
-    const response=await fetch(path+(path==='tour.bin'?'?v=16cb2f02e14b':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer'});
+    const response=await fetch(path+(path==='tour.bin'?'?v=7259bc11f050':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!response.ok)throw Error('request');
     const box=new Uint8Array(await response.arrayBuffer());
     return await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12),additionalData:enc.encode(path),tagLength:128},secret,box.subarray(12))

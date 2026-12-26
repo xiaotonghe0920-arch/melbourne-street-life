@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Class invitation</title>
+<style id="gatecss">
+*{box-sizing:border-box}body{display:grid;min-height:96vh;min-height:96svh;place-items:center;margin:0;background:#f8f8f4;color:#123531;font:16px/1.55 system-ui,sans-serif}
+main{padding:1.75rem;max-width:32rem}svg{width:46px}h1{font:400 43px/1.1 Georgia,serif;letter-spacing:-1.6px;margin:1.2rem 0}p{color:#435c58}button{cursor:pointer;color:white;background:#176450;border:none;padding:14px 22px;font:inherit;border-radius:25px}small{letter-spacing:2px;font-weight:600}#gate[data-state=loading] svg{animation:float 1.2s ease-in-out infinite alternate}@keyframes float{to{transform:translateY(-6px)}}
+</style></head><body>
+<main id="gate"><svg viewBox="0 0 40 44" fill="none" stroke="#13634d" stroke-width="2.5"><rect x="6" y="18" width="28" height="22" rx="4"/><path d="M12 18V11a8 8 0 1 1 16 0v7M20 26v7"/><circle cx="20" cy="26" r="1.6"/></svg>
+<h1 id="title">Scan your invitation</h1><p id="msg">Use the QR code from your presenter or open the complete invitation link. This page alone does not unlock the tour.</p>
+<button id="retry" hidden>Try again</button><noscript>Open the full link in a browser with JavaScript enabled.</noscript></main>
+<script>
+(function(){
+ const gate=document.getElementById('gate'),h=document.getElementById('title'),msg=document.getElementById('msg'),retry=document.getElementById('retry');
+ let token=location.hash.slice(1);
+ if(token)history.replaceState(null,'',location.pathname+location.search);
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token)){gate.dataset.state='locked';return}
+ const enc=new TextEncoder();
+ let secret;
+ async function unpack(path){
+   const control=typeof AbortController==='function'?new AbortController():null;
+   const alarm=setTimeout(()=>{if(control)control.abort()},35000);
+   try{
+    const response=await fetch(path+(path==='tour.bin'?'?v=16cb2f02e14b':''),{signal:control?control.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)throw Error('request');
+    const box=new Uint8Array(await response.arrayBuffer());
+    return await crypto.subtle.decrypt({name:'AES-GCM',iv:box.slice(0,12),additionalData:enc.encode(path),tagLength:128},secret,box.subarray(12))
+   }finally{clearTimeout(alarm)}
+ }
+ async function start(){
+  retry.hidden=true;gate.dataset.state='loading';h.textContent='Opening your tour…';msg.textContent='Your browser is unlocking this invitation.';
+  if(!window.crypto||!crypto.subtle){gate.dataset.state='locked';h.textContent='Use a full browser';msg.textContent='Open the original invitation in Safari or Chrome.';return}
+  try{
+   if(!secret){
+    const bits=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+    secret=await crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt']);token='';bits.fill(0)
+   }
+   const clear=new TextDecoder().decode(await unpack('tour.bin'));
+   const doc=new DOMParser().parseFromString(clear,'text/html'),app=doc.querySelector('script');
+   if(!app||!doc.querySelector('#look'))throw Error('unknown');
+   const store=new Map();
+   window.loadStreetPhoto=function(i){
+    if(!Number.isInteger(i)||i<0||i>=194)return Promise.reject(Error('Unknown image'));
+    if(!store.has(i))store.set(i,unpack('a/'+i+'.bin').then(bytes=>URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))).catch(e=>{store.delete(i);throw e}));
+    return store.get(i)
+   };
+   const code=app.textContent;app.remove();
+   document.title=doc.title;
+   document.getElementById('gatecss').remove();
+   for(const node of doc.querySelectorAll('style'))document.head.appendChild(node);
+   document.body.dataset.part='';
+   document.body.innerHTML=doc.body.innerHTML;
+   const script=document.createElement('script');script.textContent=code;document.body.appendChild(script)
+  }catch(e){
+    gate.dataset.state='locked';
+    if(e.name==='OperationError'){h.textContent='Invitation not recognised';msg.textContent='Please scan the original QR code again.'}
+    else{h.textContent='Connection interrupted';msg.textContent='Check your connection, then try again.';retry.hidden=false}
+  }
+ }
+ retry.onclick=start;start();
+})();
+</script></body></html>
